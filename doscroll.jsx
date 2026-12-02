@@ -749,6 +749,25 @@ export default function DoScrollApp() {
     load();
   }, [session?.user?.id]);
 
+  // Share-to-app: a Shortcut (wired into the iOS Share Sheet) opens the site
+  // with ?addUrl=<the shared link> instead of posting it straight to a backend,
+  // so the user lands on the Add tab with the link pre-filled and can still
+  // attach a note / pick a category before it's processed — same review step as
+  // adding a link manually, just pre-filled. Runs once the session is ready so
+  // it doesn't fire while still on the login screen.
+  useEffect(() => {
+    if (!session) return;
+    const params = new URLSearchParams(window.location.search);
+    const sharedUrl = params.get("addUrl");
+    if (sharedUrl) {
+      setLinkInput(sharedUrl);
+      setTab("add");
+      params.delete("addUrl");
+      const rest = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    }
+  }, [session?.user?.id]);
+
   const isPulling = useRef(false);
 
   const handleTouchStart = (e) => {
