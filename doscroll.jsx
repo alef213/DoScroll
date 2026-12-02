@@ -721,7 +721,12 @@ export default function DoScrollApp() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Load data from Supabase when session is ready
+  // Load data from Supabase when session is ready.
+  // Keyed on the user id, not the session object itself — Supabase emits a brand
+  // new session object (same user) on routine token-refresh events, e.g. when a
+  // backgrounded tab regains focus after the user opens a post link and comes
+  // back. Keying on `session` by reference would refetch and reshuffle the feed
+  // every time that happens, even though nothing about the account changed.
   useEffect(() => {
     if (!session) return;
     const load = async () => {
@@ -742,7 +747,7 @@ export default function DoScrollApp() {
       }
     };
     load();
-  }, [session]);
+  }, [session?.user?.id]);
 
   const isPulling = useRef(false);
 
