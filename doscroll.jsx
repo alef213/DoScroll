@@ -566,19 +566,46 @@ function AuthScreen() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
+  // AuthRetryableFetchError (status 0) means the request never reached Supabase at
+  // all — the browser's raw network error text ("Load failed", "Failed to fetch")
+  // gets surfaced as-is otherwise, which tells the user nothing actionable.
+  const describeAuthError = (err) => {
+    if (err?.status === 0 || err?.name === "AuthRetryableFetchError") {
+      return "Couldn't reach the login server. Check your connection and try again — if it keeps happening, the service may be temporarily down.";
+    }
+    return err?.message || "Something went wrong. Please try again.";
+  };
+
   const sendCode = async () => {
     setLoading(true); setError(null); setSuccess(null);
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-    if (error) setError(error.message);
-    else { setSuccess(`Code sent to ${email}.`); setStep("code"); }
-    setLoading(false);
+    try {
+      // emailRedirectTo makes the magic-link fallback in the email (if the template
+      // includes it) land back on whatever origin the user actually started from,
+      // instead of whatever "Site URL" happens to be configured in the Supabase
+      // dashboard — matters across localhost / preview / prod deployments.
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
+      });
+      if (error) setError(describeAuthError(error));
+      else { setSuccess(`Code sent to ${email}.`); setStep("code"); }
+    } catch (err) {
+      setError(describeAuthError(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const verifyCode = async () => {
     setLoading(true); setError(null); setSuccess(null);
-    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
-    if (error) setError(error.message);
-    setLoading(false);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
+      if (error) setError(describeAuthError(error));
+    } catch (err) {
+      setError(describeAuthError(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handle = () => step === "email" ? sendCode() : verifyCode();
@@ -680,6 +707,13 @@ export default function DoScrollApp() {
       .finally(() => setAuthLoading(false));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
+      // Clicking the magic-link fallback in the OTP email lands back here with
+      // access/refresh tokens in the URL hash; supabase-js already picks them up
+      // automatically (detectSessionInUrl), but leaves them sitting in the address
+      // bar/history unless we clean up after it.
+      if (session && window.location.hash.includes("access_token")) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
