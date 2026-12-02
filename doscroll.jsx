@@ -639,12 +639,15 @@ function AuthScreen() {
         ) : (
           <>
             <div style={{ fontSize: "13px", color: "#4a4a5a", marginBottom: "16px" }}>
-              We sent a 6-digit code to <strong>{email}</strong>.
+              We sent a code to <strong>{email}</strong>.
             </div>
             <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "#8e8ea0", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.5px" }}>Code</label>
+            {/* Supabase's email OTP length is configurable (6-10 digits) per project,
+                so don't hardcode an exact length here — just cap at the max and let
+                verifyOtp be the source of truth for whether it's actually valid. */}
             <input type="text" inputMode="numeric" autoComplete="one-time-code" value={code}
-              onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="123456" autoFocus
+              onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              placeholder="Enter code" autoFocus
               onKeyDown={e => e.key === "Enter" && handle()}
               style={{ width: "100%", padding: "12px 14px", borderRadius: "10px", border: "1px solid #e4e4e8", background: "#f5f5f7", fontSize: "20px", letterSpacing: "4px", textAlign: "center", color: "#1a1a2e", outline: "none", fontFamily: "inherit", marginBottom: "12px" }} />
             <button onClick={() => { setStep("email"); setCode(""); setError(null); setSuccess(null); }}
@@ -657,12 +660,12 @@ function AuthScreen() {
         {error && <div style={{ padding: "10px 14px", background: "rgba(239,68,68,0.08)", borderRadius: "8px", color: "#ef4444", fontSize: "13px", marginBottom: "16px" }}>{error}</div>}
         {success && <div style={{ padding: "10px 14px", background: "rgba(16,185,129,0.08)", borderRadius: "8px", color: "#10b981", fontSize: "13px", marginBottom: "16px" }}>{success}</div>}
 
-        <button onClick={handle} disabled={loading || (step === "email" ? !email : code.length !== 6)}
+        <button onClick={handle} disabled={loading || (step === "email" ? !email : code.length < 6)}
           style={{
             width: "100%", padding: "13px", borderRadius: "10px", border: "none",
-            background: (step === "email" ? email : code.length === 6) ? "#6366f1" : "#e4e4e8",
-            color: (step === "email" ? email : code.length === 6) ? "#fff" : "#8e8ea0",
-            fontSize: "15px", fontWeight: 600, cursor: (step === "email" ? email : code.length === 6) ? "pointer" : "not-allowed",
+            background: (step === "email" ? email : code.length >= 6) ? "#6366f1" : "#e4e4e8",
+            color: (step === "email" ? email : code.length >= 6) ? "#fff" : "#8e8ea0",
+            fontSize: "15px", fontWeight: 600, cursor: (step === "email" ? email : code.length >= 6) ? "pointer" : "not-allowed",
             fontFamily: "inherit", transition: "all 0.2s ease",
           }}>
           {loading ? "..." : step === "email" ? "Send Code" : "Verify & Log In"}
